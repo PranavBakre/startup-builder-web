@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { MAP_DATA, MAP_WIDTH, MAP_HEIGHT, TILE_SIZE, TILE_COLORS } from '../data/mapData';
-import { TileType } from '../data/types';
+import { TileType, StartupState } from '../data/types';
 import { NPC_DATA } from '../data/npcs';
 import { NPC } from '../entities/NPC';
 import { createPlayer } from '../entities/Player';
@@ -73,6 +73,18 @@ export class GameScene extends Phaser.Scene {
 
     // Vignette effect for atmosphere
     this.addVignette();
+
+    this.notebookSystem.onStartupNamed((name: string) => {
+      // Store in registry for cross-scene access
+      const chosenProblem = this.notebookSystem.getChosenProblem();
+      if (chosenProblem) {
+        this.registry.set('startup', {
+          name,
+          chosenProblem,
+          website: { templateId: '', components: [], colorTheme: 'ocean', published: false },
+        });
+      }
+    });
 
     this.movementSystem.onMove(() => {
       this.checkNPCProximity();
@@ -272,7 +284,14 @@ export class GameScene extends Phaser.Scene {
     const pos = this.movementSystem.getPosition();
     const tile = MAP_DATA[pos.y][pos.x];
     if (tile === TileType.BUILDING_DOOR) {
-      this.hud.showInteraction('Press E to enter (Coming in Phase 2)');
+      // Office door is at position (4, 4) — check if startup is named
+      if (pos.x === 4 && pos.y === 4 && this.notebookSystem.getStartupName()) {
+        this.hud.showInteraction('Press E to enter Office — Build your website!');
+      } else if (pos.x === 4 && pos.y === 4 && this.notebookSystem.getChosenProblem()) {
+        this.hud.showInteraction('Name your startup first! (Open Notebook: N)');
+      } else {
+        this.hud.showInteraction('Press E to enter (Locked)');
+      }
     } else {
       this.hud.hideInteraction();
     }
@@ -353,6 +372,11 @@ export class GameScene extends Phaser.Scene {
     // Always update depth sorting
     this.updateDepthSorting();
 
+    // Naming prompt takes priority over everything
+    if (this.notebookSystem.getIsNamingActive()) {
+      return;
+    }
+
     // Notebook takes priority over everything
     if (this.notebookSystem.getIsOpen()) {
       this.notebookSystem.update();
@@ -381,8 +405,24 @@ export class GameScene extends Phaser.Scene {
       const pos = this.movementSystem.getPosition();
       const tile = MAP_DATA[pos.y][pos.x];
       if (tile === TileType.BUILDING_DOOR) {
-        this.hud.showInteraction('Building interiors coming in Phase 2!');
-        this.time.delayedCall(2000, () => this.hud.hideInteraction());
+        // Office door at (4, 4) — launch Website Builder if startup is named
+        if (pos.x === 4 && pos.y === 4 && this.notebookSystem.getStartupName()) {
+          const chosenProblem = this.notebookSystem.getChosenProblem();
+          const startupName = this.notebookSystem.getStartupName();
+          if (chosenProblem && startupName) {
+            // Check if we have existing website data from registry
+            const existingStartup = this.registry.get('startup') as StartupState | undefined;
+            this.scene.start('WebsiteBuilderScene', {
+              startupName,
+              chosenProblem,
+              existingWebsite: existingStartup?.website,
+            });
+            return;
+          }
+        } else {
+          this.hud.showInteraction('This building is locked.');
+          this.time.delayedCall(2000, () => this.hud.hideInteraction());
+        }
       }
     }
 

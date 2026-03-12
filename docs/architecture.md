@@ -14,11 +14,12 @@
 ## Scene Graph
 
 ```
-TitleScene  -->  GameScene
+TitleScene  -->  GameScene  <-->  WebsiteBuilderScene
 ```
 
 - **TitleScene** (`src/scenes/TitleScene.ts`): Static title screen. Displays game title, subtitle, control hints, and a blinking "Press ENTER to start" prompt. Fades out over 400ms and transitions to GameScene via `this.scene.start('GameScene')`.
-- **GameScene** (`src/scenes/GameScene.ts`): Main gameplay scene. Orchestrates all systems, renders the map, spawns NPCs, sets up dual cameras, and runs the update loop.
+- **GameScene** (`src/scenes/GameScene.ts`): Main gameplay scene. Orchestrates all systems, renders the map, spawns NPCs, sets up dual cameras, and runs the update loop. After the player names their startup, the office door (E key) transitions to WebsiteBuilderScene.
+- **WebsiteBuilderScene** (`src/scenes/WebsiteBuilderScene.ts`): Full-screen website builder UI. Three phases: template picker, drag-and-drop editor with inline text editing and theme selection, and full-screen preview. Publishes website state to registry and returns to GameScene via ESC or Publish.
 
 ## System Architecture
 
@@ -28,7 +29,7 @@ GameScene owns and orchestrates five subsystems, each responsible for one concer
 |--------|------|----------------|
 | MovementSystem | `src/systems/MovementSystem.ts` | Grid-based WASD/arrow movement, tween animation (150ms/tile), boundary + walkability checks |
 | DialogueSystem | `src/systems/DialogueSystem.ts` | NPC dialogue box rendering, Enter/Space line advancement, event-based keyboard listeners |
-| NotebookSystem | `src/systems/NotebookSystem.ts` | Problem collection, list UI with Up/Down navigation, Enter to choose startup direction |
+| NotebookSystem | `src/systems/NotebookSystem.ts` | Problem collection, list UI with Up/Down navigation, Enter to choose startup direction, startup naming prompt |
 | HUD | `src/ui/HUD.ts` | Problem counter (top-right), "Founder" label (top-left), keyboard hints (bottom-left), interaction prompts (center-bottom) |
 | Minimap | `src/ui/Minimap.ts` | Bottom-right minimap (4px/tile), static tile layer + dynamic player/NPC dots |
 
@@ -36,7 +37,7 @@ GameScene also directly handles:
 - Map rendering (`renderMap()`) -- procedural tile detail (grass variation, path borders, building walls/roofs, tree canopy, water shimmer, benches)
 - NPC spawning (`spawnNPCs()`) -- iterates `NPC_DATA`, creates `NPC` instances
 - NPC proximity checks (`checkNPCProximity()`) -- shows/hides `[C] Chat` indicators
-- Door proximity checks (`checkDoorProximity()`) -- shows Phase 2 placeholder message
+- Door proximity checks (`checkDoorProximity()`) -- shows door prompts; office door launches WebsiteBuilderScene when startup is named
 - Chat initiation (`tryChat()`) -- finds adjacent NPC, starts dialogue, handles problem discovery callback
 - Depth sorting (`updateDepthSorting()`) -- Y-based depth + perspective scale (0.85--1.0)
 - Vignette overlay (`addVignette()`) -- semi-transparent edge darkening for atmosphere
@@ -65,20 +66,22 @@ The `update()` method in GameScene implements a priority-based state machine:
 
 ```
 1. updateDepthSorting()          -- always runs
-2. if notebookSystem.isOpen:     -- notebook blocks ALL input
+2. if namingActive:              -- startup naming prompt blocks ALL input
+     return
+3. if notebookSystem.isOpen:     -- notebook blocks ALL input
      notebookSystem.update()
      return
-3. if dialogueSystem.isActive:   -- dialogue blocks movement + chat
+4. if dialogueSystem.isActive:   -- dialogue blocks movement + chat
      return
-4. notebookSystem.update()       -- check N key toggle
+5. notebookSystem.update()       -- check N key toggle
    if notebookSystem.isOpen: return
-5. if chatPending:               -- consume C key, tryChat()
+6. if chatPending:               -- consume C key, tryChat()
      return
-6. if interactPending:           -- consume E key, door interaction
-7. movementSystem.update()       -- process WASD/arrow held keys
+7. if interactPending:           -- consume E key, door interaction (office door → WebsiteBuilderScene)
+8. movementSystem.update()       -- process WASD/arrow held keys
 ```
 
-Priority order: **Notebook > Dialogue > Chat > Interact > Movement**
+Priority order: **Naming > Notebook > Dialogue > Chat > Interact > Movement**
 
 ## Data Flow
 

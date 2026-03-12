@@ -8,6 +8,10 @@ export class NotebookSystem {
   private problems: DiscoveredProblem[] = [];
   private chosenProblem: DiscoveredProblem | null = null;
   private selectedIndex = 0;
+  private startupName: string | null = null;
+  private isNamingActive = false;
+  private namingContainer: Phaser.GameObjects.Container | null = null;
+  private onStartupNamedCallback?: (name: string) => void;
 
   private titleText!: Phaser.GameObjects.Text;
   private itemTexts: Phaser.GameObjects.Text[] = [];
@@ -105,7 +109,22 @@ export class NotebookSystem {
     return this.chosenProblem;
   }
 
+  getStartupName(): string | null {
+    return this.startupName;
+  }
+
+  getIsNamingActive(): boolean {
+    return this.isNamingActive;
+  }
+
+  onStartupNamed(callback: (name: string) => void): void {
+    this.onStartupNamedCallback = callback;
+  }
+
   update(): void {
+    // Block all input during startup naming
+    if (this.isNamingActive) return;
+
     if (Phaser.Input.Keyboard.JustDown(this.nKey)) {
       if (this.isOpen) {
         this.close();
@@ -171,7 +190,163 @@ export class NotebookSystem {
       alpha: 0,
       delay: 1500,
       duration: 500,
-      onComplete: () => confirmText.destroy(),
+      onComplete: () => {
+        confirmText.destroy();
+        // After confirming problem, trigger startup naming
+        if (!this.startupName) {
+          this.close();
+          this.showNamingPrompt();
+        }
+      },
+    });
+  }
+
+  private showNamingPrompt(): void {
+    this.isNamingActive = true;
+    const cam = this.scene.cameras.main;
+    const w = cam.width;
+    const h = cam.height;
+
+    this.namingContainer = this.scene.add.container(0, 0).setScrollFactor(0).setDepth(400);
+
+    // Overlay
+    const overlay = this.scene.add.rectangle(w / 2, h / 2, w, h, 0x000000, 0.7);
+    this.namingContainer.add(overlay);
+
+    // Panel
+    const panelW = 500;
+    const panelH = 220;
+    const panel = this.scene.add.rectangle(w / 2, h / 2, panelW, panelH, 0x1a1a2e, 0.95)
+      .setStrokeStyle(2, 0xdaa520);
+    this.namingContainer.add(panel);
+
+    // Title
+    const title = this.scene.add.text(w / 2, h / 2 - 80, 'NAME YOUR STARTUP', {
+      fontSize: '20px',
+      fontFamily: 'monospace',
+      color: '#daa520',
+      fontStyle: 'bold',
+    }).setOrigin(0.5);
+    this.namingContainer.add(title);
+
+    // Subtitle
+    const subtitle = this.scene.add.text(w / 2, h / 2 - 50, `Solving: ${this.chosenProblem!.title}`, {
+      fontSize: '13px',
+      fontFamily: 'monospace',
+      color: '#888888',
+    }).setOrigin(0.5);
+    this.namingContainer.add(subtitle);
+
+    // Pure Phaser text-based input (no DOM — avoids camera zoom positioning issues)
+    let inputValue = '';
+    const maxLength = 30;
+
+    // Input display background
+    const inputBg = this.scene.add.rectangle(w / 2, h / 2 - 5, 320, 36, 0x16213e)
+      .setStrokeStyle(2, 0x4a90d9);
+    this.namingContainer.add(inputBg);
+
+    // Input text display
+    const inputDisplay = this.scene.add.text(w / 2, h / 2 - 5, '|', {
+      fontSize: '16px',
+      fontFamily: 'monospace',
+      color: '#ffffff',
+    }).setOrigin(0.5);
+    this.namingContainer.add(inputDisplay);
+
+    // Blinking cursor
+    this.scene.tweens.add({
+      targets: inputDisplay,
+      alpha: { from: 1, to: 0.4 },
+      duration: 500,
+      yoyo: true,
+      repeat: -1,
+    });
+
+    const updateDisplay = () => {
+      inputDisplay.setAlpha(1);
+      inputDisplay.setText(inputValue.length > 0 ? inputValue + '|' : '|');
+    };
+
+    // Instructions
+    const instructions = this.scene.add.text(w / 2, h / 2 + 50, 'Type a name, press ENTER to confirm', {
+      fontSize: '13px',
+      fontFamily: 'monospace',
+      color: '#666666',
+    }).setOrigin(0.5);
+    this.namingContainer.add(instructions);
+
+    // Error text (hidden by default)
+    const errorText = this.scene.add.text(w / 2, h / 2 + 75, '', {
+      fontSize: '12px',
+      fontFamily: 'monospace',
+      color: '#e74c3c',
+    }).setOrigin(0.5);
+    this.namingContainer.add(errorText);
+
+    // Register all naming UI with main camera ignore
+    cam.ignore(this.namingContainer);
+
+    // Keyboard handler for typing
+    const keyHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        confirmHandler();
+        return;
+      }
+      if (event.key === 'Backspace') {
+        inputValue = inputValue.slice(0, -1);
+        updateDisplay();
+        return;
+      }
+      // Only allow printable characters
+      if (event.key.length === 1 && inputValue.length < maxLength) {
+        inputValue += event.key;
+        updateDisplay();
+      }
+    };
+
+    const confirmHandler = () => {
+      const name = inputValue.trim();
+      if (name.length < 2) {
+        errorText.setText('Name must be at least 2 characters!');
+        return;
+      }
+      this.startupName = name;
+      this.isNamingActive = false;
+
+      // Remove keyboard listener
+      this.scene.input.keyboard!.off('keydown', keyHandler);
+
+      // Clean up naming UI
+      this.namingContainer?.destroy();
+      this.namingContainer = null;
+
+      // Show confirmation
+      const confirmNotif = this.scene.add.text(w / 2, 60, `"${name}" is born! Head to the Office to build your website.`, {
+        fontSize: '14px',
+        fontFamily: 'monospace',
+        color: '#2ecc71',
+        backgroundColor: '#1a1a2eee',
+        padding: { x: 12, y: 6 },
+      }).setOrigin(0.5).setScrollFactor(0).setDepth(150);
+      cam.ignore(confirmNotif);
+
+      this.scene.tweens.add({
+        targets: confirmNotif,
+        alpha: 0,
+        y: 40,
+        delay: 3000,
+        duration: 600,
+        onComplete: () => confirmNotif.destroy(),
+      });
+
+      this.onStartupNamedCallback?.(name);
+    };
+
+    // Delay keyboard listener registration so the Enter that chose the problem
+    // doesn't immediately trigger the confirm handler
+    this.scene.time.delayedCall(300, () => {
+      this.scene.input.keyboard!.on('keydown', keyHandler);
     });
   }
 

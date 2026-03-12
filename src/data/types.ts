@@ -35,8 +35,32 @@ export enum TileType {
   BENCH = 7,
 }
 
+export type ComponentType = 'hero' | 'features' | 'testimonials' | 'pricing' | 'cta' | 'footer' | 'about' | 'contact';
+
+export interface WebsiteComponent {
+  id: string;
+  type: ComponentType;
+  content: Record<string, string>;
+  order: number;
+}
+
+export interface WebsiteState {
+  templateId: string;
+  components: WebsiteComponent[];
+  colorTheme: string;
+  published: boolean;
+}
+
+export interface StartupState {
+  name: string;
+  chosenProblem: DiscoveredProblem;
+  website: WebsiteState;
+}
+
 export interface GameState {
   discoveredProblems: DiscoveredProblem[];
   chosenProblem: DiscoveredProblem | null;
+  startupName: string | null;
+  startup: StartupState | null;
   playerPosition: Position;
 }

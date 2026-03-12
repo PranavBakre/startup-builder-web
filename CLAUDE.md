@@ -11,6 +11,7 @@ A top-down 2.5D startup simulator built with **Phaser 3 + TypeScript + Vite**. T
 | [docs/input-map.md](docs/input-map.md) | Complete keyboard input reference table |
 | [docs/gotchas.md](docs/gotchas.md) | Phaser 3 pitfalls and solutions learned during development |
 | [docs/features/problem-discovery.md](docs/features/problem-discovery.md) | Phase 1 feature doc: code index, NPC list, dialogue flow, camera setup |
+| [docs/features/website-builder.md](docs/features/website-builder.md) | Phase 2 feature doc: template picker, drag-and-drop editor, inline editing, preview, publish |
 
 ## File Structure
 
@@ -18,7 +19,7 @@ A top-down 2.5D startup simulator built with **Phaser 3 + TypeScript + Vite**. T
 src/
   main.ts                    # Phaser game config and entry point (800x600, pixel art, FIT scale)
   data/
-    types.ts                 # Shared interfaces (Position, NPCData, ProblemData, GameState) and TileType enum
+    types.ts                 # Shared interfaces (Position, NPCData, ProblemData, GameState, StartupState, WebsiteState) and TileType enum
     mapData.ts               # 26x22 tile map, tile colors, TILE_SIZE (32), isWalkable()
     npcs.ts                  # NPC_DATA array -- 10 NPCs with dialogue and problems
   entities/
@@ -27,10 +28,11 @@ src/
   scenes/
     TitleScene.ts            # Title screen with blinking "Press ENTER to start"
     GameScene.ts             # Main gameplay scene -- orchestrates all systems and cameras
+    WebsiteBuilderScene.ts   # Phase 2 drag-and-drop website builder (template picker, editor, preview)
   systems/
     MovementSystem.ts        # Grid-based WASD/arrow movement with tween animation (150ms/tile)
     DialogueSystem.ts        # NPC dialogue display with Enter/Space advancement
-    NotebookSystem.ts        # Problem collection, selection UI, and startup direction choice
+    NotebookSystem.ts        # Problem collection, selection UI, startup naming prompt, and startup direction choice
   ui/
     HUD.ts                   # Problem counter, keyboard hints, interaction prompts
     Minimap.ts               # Bottom-right minimap (4px/tile) showing player + NPC positions
@@ -39,7 +41,8 @@ src/
 ## Current State
 
 - **Phase 1: Problem Discovery** -- complete (tagged `phase-1`)
-- **Phase 2: Build Product Website** -- next
+- **Phase 2: Build Product Website** -- in progress (startup naming, website builder scene, template picker, drag-and-drop editor, preview, publish)
+- **Phase 3: Hiring** -- next
 
 ## Commands
 
@@ -77,4 +80,7 @@ Objects created after scene setup (notifications, confirmation text, popups) won
 | Camera setup | `GameScene.ts:create()` lines 46-72 -- dual camera configuration |
 | Depth sorting | `GameScene.ts:updateDepthSorting()` -- Y-based depth + scale |
 | Tile rendering | `GameScene.ts:renderMap()` -- procedural tiles with detail |
-| Type definitions | `src/data/types.ts` -- Position, NPCData, ProblemData, TileType |
+| Type definitions | `src/data/types.ts` -- Position, NPCData, ProblemData, TileType, StartupState, WebsiteState |
+| Website builder | `src/scenes/WebsiteBuilderScene.ts` -- template picker, drag-and-drop editor, preview, publish |
+| Startup naming | `src/systems/NotebookSystem.ts:showNamingPrompt()` -- text input overlay after choosing problem |
+| Office door entry | `GameScene.ts:checkDoorProximity()` + `update()` E-key handler -- launches WebsiteBuilderScene |

@@ -19,7 +19,7 @@ The player walks around a tile-based map, approaches NPCs, and presses C to chat
 |------|-------------|-------------|
 | `src/systems/MovementSystem.ts` | `update()`, `getPosition()`, `onMove()`, `isPlayerMoving()` | Grid-based WASD/arrow movement with 150ms tween animation per tile |
 | `src/systems/DialogueSystem.ts` | `startDialogue()`, `advance()`, `close()`, `getIsActive()`, `getUIObjects()` | Renders dialogue box at bottom of screen; Enter/Space to advance lines |
-| `src/systems/NotebookSystem.ts` | `addProblem()`, `update()`, `getIsOpen()`, `getDiscoveredCount()`, `getChosenProblem()`, `getUIObjects()` | Full-screen notebook overlay; Up/Down to navigate, Enter to choose problem |
+| `src/systems/NotebookSystem.ts` | `addProblem()`, `update()`, `getIsOpen()`, `getDiscoveredCount()`, `getChosenProblem()`, `getStartupName()`, `getIsNamingActive()`, `onStartupNamed()`, `getUIObjects()` | Full-screen notebook overlay; Up/Down to navigate, Enter to choose problem; startup naming prompt after selection |
 
 ### Entities
 
@@ -39,7 +39,7 @@ The player walks around a tile-based map, approaches NPCs, and presses C to chat
 
 | File | Exports | Description |
 |------|---------|-------------|
-| `src/data/types.ts` | `Position`, `NPCData`, `ProblemData`, `DiscoveredProblem`, `GameState`, `TileType` | All shared interfaces and the TileType enum (GRASS, GRASS_ALT, PATH, BUILDING_WALL, BUILDING_DOOR, WATER, TREE, BENCH) |
+| `src/data/types.ts` | `Position`, `NPCData`, `ProblemData`, `DiscoveredProblem`, `GameState`, `TileType`, `ComponentType`, `WebsiteComponent`, `WebsiteState`, `StartupState` | All shared interfaces and the TileType enum (GRASS, GRASS_ALT, PATH, BUILDING_WALL, BUILDING_DOOR, WATER, TREE, BENCH) |
 | `src/data/mapData.ts` | `MAP_DATA`, `MAP_WIDTH`, `MAP_HEIGHT`, `TILE_SIZE`, `TILE_COLORS`, `isWalkable()` | 26x22 tile map array, tile color palette, walkability check (GRASS, GRASS_ALT, PATH, BUILDING_DOOR are walkable) |
 | `src/data/npcs.ts` | `NPC_DATA` | Array of 10 NPCData objects with id, name, color, position, dialogue lines, and problem |
 
